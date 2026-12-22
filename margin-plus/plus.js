@@ -11,8 +11,8 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-  const ICON = { library: '<path d="M4 4h4v16H4zM10 4h4v16h-4zM16.500 4.500l3.800-.9 3 15.300-3.800.9z" transform="translate(-1)"/>', exam: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/>', madas: '<path d="M12 3l2.600 5.700 6.200.6-4.700 4.100 1.400 6.100L12 16.300 6.500 19.500l1.400-6.100-4.700-4.100 6.200-.6z"/>', physics: '<ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>' };
-  const NAMES = { library: 'Library', exam: 'Exam practice', madas: 'Madas', physics: 'Physics' };
+  const ICON = { library: '<path d="M4 4h4v16H4zM10 4h4v16h-4zM16.500 4.500l3.800-.9 3 15.300-3.800.9z" transform="translate(-1)"/>', tmua: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', exam: '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5"/>', madas: '<path d="M12 3l2.600 5.700 6.200.6-4.700 4.100 1.400 6.100L12 16.300 6.500 19.500l1.400-6.100-4.700-4.100 6.200-.6z"/>', physics: '<ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>' };
+  const NAMES = { library: 'Library', exam: 'Exam practice', tmua: 'TMUA', madas: 'Madas', physics: 'Physics' };
   const COURSES = [['m', 'Maths'], ['f', 'Further Maths'], ['p', 'Practice papers'], ['b', 'Beyond A level']];
   const HOST = 'https://www.madasmaths.com/archive/';
   let T = [], PAPERS = [], PHYS = [], ALL = new Map();
@@ -38,16 +38,16 @@
       rows.sort((a, b) => a.y - b.y);
       rows.forEach((r) => { r.i.sort((a, b) => a[0] - b[0]); r.x = r.i[0][0]; r.s = r.i.map((i) => i[1]).join(' ').replace(/\s+/g, ' ').trim(); });
       pages.push({ h: vp.height, w: vp.width, rows: rows.filter((r) => r.y > vp.height * .055 && r.y < vp.height * .95 && !/created by/i.test(r.s)) });
-      for (const r of rows) { const m = r.s.match(/^Question\s*(\d+)\b\s*(?:\(\s*([*★+\s]+)\))?/i); if (m) heads.push({ n: +m[1], stars: (m[2] || '').replace(/\s/g, '').replace(/\*/g, '★'), p, y: r.y - r.h - 6 }); }
+      for (const r of rows) { const m = r.s.match(/^Question\s*(\d+)\b\s*(?:\(\s*([*★+\s]+)\))?/i); if (m) heads.push({ n: +m[1], stars: (m[2] || '').replace(/\s/g, '').replace(/\*/g, '★'), p, y: r.y - r.h - 6, below: r.s.length < 26 ? r.y + r.h * .45 : 0 }); }
     }
     const qs = heads.map((a, i) => {
       const b = heads[i + 1], last = b ? b.p : pages.length, segs = []; let cut = null;
       for (let p = a.p; p <= last; p++) {
-        const pg = pages[p - 1], y0 = p === a.p ? Math.max(0, a.y) : pg.h * .05, y1 = b && p === b.p ? b.y - 2 : pg.h * .955; if (y1 - y0 < 24) continue;
+        const pg = pages[p - 1], y0 = p === a.p ? Math.max(0, a.below || a.y) : pg.h * .05, y1 = b && p === b.p ? b.y - 2 : pg.h * .955; if (y1 - y0 < 24) continue;
         const t = pg.rows.filter((r) => r.y > y0 && r.y < y1);
         // Answers sit at the right, under the question. Hide those lines with the working.
-        while (t.length > 2 && t[t.length - 1].x > pg.w * .5 && t[t.length - 1].y - t[t.length - 2].y > 14) t.pop();
-        if (t.length) cut = { s: segs.length, y: Math.min(y1, t[t.length - 1].y + 18) };
+        let ans = null; while (t.length > 1 && t[t.length - 1].x > pg.w * .5 && t[t.length - 1].y - t[t.length - 2].y > 14) ans = t.pop();
+        if (t.length) cut = { s: segs.length, y: Math.min(y1, t[t.length - 1].y + 18, ans ? ans.y - ans.h * 1.1 : 1e9) };
         segs.push({ p, y0, y1 });
       }
       return { n: a.n, stars: a.stars, segs, cut };
@@ -87,12 +87,17 @@
     return `<header class="mp-head"><div><h1>Madas</h1><p>${n} booklets and ${PAPERS.length * 26} practice papers by T. Madas, sorted by topic. ${done ? `${plural(done, 'question')} marked so far.` : 'Pick a topic to start.'}</p></div><input class="mp-input" id="mp-find" type="search" placeholder="Search every booklet" aria-label="Search every booklet" value="${esc(find)}"></header>
       <div class="mp-seg">${COURSES.map(([v, t]) => `<button data-a="course" data-v="${v}" aria-pressed="${course === v}">${t}</button>`).join('')}</div>
       <div id="mp-list">${topicsHtml()}</div>
-      <details class="mp-help" id="mp-help"><summary>${saved.size ? `${plural(saved.size, 'booklet')} split into single questions` : 'See one question at a time'}</summary>
-        <ol><li>On a Windows computer, download the file below and open it. It saves the booklets from madasmaths.com into a folder called Madas booklets, for your own use.</li><li>Choose that folder here. Margin files each booklet under its topic and splits it into questions with the answers hidden.</li></ol>
+      <details class="mp-help" id="mp-help"><summary>${saved.size ? `${plural(saved.size, 'booklet')} split into single questions` : 'Turn the booklets into separate questions'}</summary>
+        <ol><li>On a Windows computer, download the file below and open it. It saves the booklets from madasmaths.com into a folder called Madas booklets, for your own use.</li><li>Choose that folder here. Margin files each booklet under its topic and puts every question on its own card with the answer hidden. You only do this once per device.</li></ol>
         <div class="mp-tools"><a class="mp-chip" href="${BASE}get-madas-booklets.cmd" download>Get the downloader</a><button class="mp-chip" data-a="folder">Choose the folder</button><button class="mp-chip" data-a="pick">Choose PDFs</button>${direct ? '<button class="mp-chip" data-a="saveall">Save every booklet now</button>' : ''}</div></details>
       <p id="mp-note" class="mp-dim" role="status" style="margin-top:14px">${esc(note)}</p>`;
   }
-  const topicPage = (t) => `<button class="mp-back" data-a="home">← All topics</button><header class="mp-head"><div><h1>${t[1]}</h1><p>${t[3]}. ${plural(t[4].length, 'booklet')}.</p></div></header><div class="mp-rows">${t[4].map((b) => row(b, t)).join('')}</div>`;
+  function topicPage(t) {
+    const qs = topicQs(t), lv = [...new Set(qs.map((x) => level(x.q.stars)))].filter(Boolean).sort(), have = t[4].filter((b) => saved.get(b[1])?.qs.length), opt = (v, n, c) => `<option value="${esc(v)}" ${String(c) === String(v) ? 'selected' : ''}>${esc(n)}</option>`;
+    const list = `<div class="mp-rows">${t[4].map((b) => row(b, t)).join('')}</div>`;
+    return `<button class="mp-back" data-a="home">← All topics</button><header class="mp-head"><div><h1>${t[1]}</h1><p>${qs.length ? `<span id="mp-fcount"></span>` : `${plural(t[4].length, 'booklet')}`}</p></div>${qs.length ? `<div class="mp-tools"><select class="mp-input" id="mp-f-l" aria-label="Difficulty">${opt(0, 'Any difficulty', F.l)}${lv.map((n) => opt(n, '★'.repeat(n), F.l)).join('')}</select><select class="mp-input" id="mp-f-s" aria-label="Status">${[['all', 'All questions'], ['new', 'Not done'], ['wrong', 'Got wrong'], ['again', 'To revisit'], ['right', 'Got right']].map(([v, n]) => opt(v, n, F.s)).join('')}</select><select class="mp-input" id="mp-f-b" aria-label="Booklet">${opt('', 'Every booklet', F.b)}${have.map((b) => opt(b[1], b[0], F.b)).join('')}</select><button class="mp-chip" data-a="mix">${F.mix ? 'Booklet order' : 'Shuffle'}</button></div>` : ''}</header>
+      ${qs.length ? `<div class="mp-feed" id="mp-feed"></div><details class="mp-help"><summary>Booklets in this topic${have.length < t[4].length ? `, ${t[4].length - have.length} not split yet` : ''}</summary>${list}</details>` : list}`;
+  }
 
   /* ---------- One booklet ---------- */
   const title = (id) => { if (!id.startsWith('paper/')) return ALL.get(id)?.b[0] || saved.get(id)?.name || id; const m = id.match(/paper\/(\w+?)_(\w)(_solutions)?$/); return `${m[1].toUpperCase()} paper ${m[2].toUpperCase()}${m[3] ? ' solutions' : ''}`; };
@@ -126,24 +131,59 @@
   async function fetchBook(id) { const c = new AbortController(), t = setTimeout(() => c.abort(), 30000); try { const r = await fetch(urlOf(id), { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return await split(id, title(id), await r.arrayBuffer()); } finally { clearTimeout(t); } }
   const keep = async (b) => { saved.set(b.id, b); await tx('readwrite', (s) => s.put(b)); navigator.storage?.persist?.(); };
 
-  let docCache = {}, ticket = 0; const inks = {};
+  let ticket = 0, queue = Promise.resolve(); const inks = {}, docs = new Map();
+  async function docOf(b) { const lib = await pdfjs(); if (docs.has(b.id)) { const d = docs.get(b.id); docs.delete(b.id); docs.set(b.id, d); return d; } const d = await lib.getDocument({ data: b.data.slice(0) }).promise; docs.set(b.id, d); if (docs.size > 4) { const [k, o] = docs.entries().next().value; docs.delete(k); setTimeout(() => o.destroy(), 4000); } return d; }
+  // Finds the printed part of a strip of page, so blank space is cut away. Pale grey (the watermark) doesn't count as print.
+  function ink(c) { const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data; let t = h, b = -1, l = w, r = -1; for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const i = (y * w + x) * 4; if (d[i] * .3 + d[i + 1] * .6 + d[i + 2] * .1 < 135) { if (y < t) t = y; if (y > b) b = y; if (x < l) l = x; if (x > r) r = x; } } return b < 0 ? null : { t, b, l, r }; }
+  // One question as clean strips: { top: the question, rest: the answer and working }
+  const sheets = (b, q, width) => queue = queue.catch(() => {}).then(async () => {
+    const doc = await docOf(b), dpr = Math.min(2.5, Math.max(1.6, devicePixelRatio || 1)), top = [], rest = [];
+    for (const [i, g] of q.segs.entries()) {
+      const pg = await doc.getPage(g.p), k = width * dpr / (pg.getViewport({ scale: 1 }).width * (1 - 2 * b.trim)), vp = pg.getViewport({ scale: k }), full = D.createElement('canvas');
+      full.width = vp.width; full.height = vp.height; await pg.render({ canvasContext: full.getContext('2d', { willReadFrequently: true }), viewport: vp }).promise;
+      const slice = (y0, y1, to) => { if (y1 - y0 < 4) return; const c = D.createElement('canvas'); c.width = Math.round(full.width * (1 - 2 * b.trim)); c.height = Math.round((y1 - y0) * k); c.getContext('2d', { willReadFrequently: true }).drawImage(full, Math.round(full.width * b.trim), Math.round(y0 * k), c.width, c.height, 0, 0, c.width, c.height); const m = ink(c); if (m) to.push([c, m]); };
+      const cs = q.cut ? q.cut.s : q.segs.length;
+      if (i < cs) slice(g.y0, g.y1, top); else if (i === cs) { slice(g.y0, q.cut.y, top); slice(q.cut.y, g.y1, rest); } else slice(g.y0, g.y1, rest);
+      full.width = 0;
+    }
+    const pad = 12 * dpr, left = Math.max(0, Math.min(...[...top, ...rest].map((x) => x[1].l)) - pad);
+    const trim = ([c, m]) => { const y = Math.max(0, m.t - pad), h = Math.min(c.height, m.b + pad) - y, o = D.createElement('canvas'); o.className = 'sheet'; o.width = c.width - left; o.height = h; o.style.width = 100 * o.width / c.width + '%'; o.getContext('2d').drawImage(c, left, y, o.width, h, 0, 0, o.width, h); return o; };
+    return { top: top.map(trim), rest: rest.map(trim) };
+  });
+  const restBox = (list) => { const r = D.createElement('div'), i = D.createElement('div'); r.className = 'mp-rest'; i.append(...list); r.append(i); return r; };
   async function drawQuestion() {
-    const me = ++ticket, s = saved.get(page.b), q = s.qs[page.i], card = $('#mp-card', box); if (!card || !q) return;
+    const me = ++ticket, b = saved.get(page.b), q = b.qs[page.i], card = $('#mp-card', box); if (!card || !q) return;
     try {
-      const lib = await pdfjs(); if (docCache.id !== s.id) { docCache.doc?.destroy(); docCache = { id: s.id, doc: await lib.getDocument({ data: s.data.slice(0) }).promise }; }
-      const w = card.clientWidth, dpr = Math.min(2.5, Math.max(1.5, devicePixelRatio || 1)), top = [], rest = [];
-      for (const [i, g] of q.segs.entries()) {
-        const pg = await docCache.doc.getPage(g.p), k = w * dpr / (pg.getViewport({ scale: 1 }).width * (1 - 2 * s.trim)), vp = pg.getViewport({ scale: k }), full = D.createElement('canvas');
-        full.width = vp.width; full.height = vp.height; await pg.render({ canvasContext: full.getContext('2d'), viewport: vp }).promise; if (me !== ticket) return;
-        const slice = (a, b, to) => { if (b - a < 4) return; const c = D.createElement('canvas'); c.className = 'sheet'; c.width = Math.round(full.width * (1 - 2 * s.trim)); c.height = Math.round((b - a) * k); c.getContext('2d').drawImage(full, Math.round(full.width * s.trim), Math.round(a * k), c.width, c.height, 0, 0, c.width, c.height); to.push(c); };
-        const cs = q.cut ? q.cut.s : q.segs.length;
-        if (i < cs) slice(g.y0, g.y1, top); else if (i === cs) { slice(g.y0, q.cut.y, top); slice(q.cut.y, g.y1, rest); } else slice(g.y0, g.y1, rest);
-      }
-      const r = D.createElement('div'), ri = D.createElement('div'); r.className = 'mp-rest'; ri.append(...rest); r.append(ri); card.replaceChildren(...top, r); $('#mp-restb', box).disabled = !rest.length;
-      const ink = D.createElement('canvas'); ink.className = 'mp-ink'; card.append(ink); pen(ink, `${s.id}#${q.n}`);
+      const { top, rest } = await sheets(b, q, card.clientWidth - 24); if (me !== ticket) return;
+      card.replaceChildren(...top, restBox(rest)); $('#mp-restb', box).disabled = !rest.length;
+      const layer = D.createElement('canvas'); layer.className = 'mp-ink'; card.append(layer); pen(layer, `${b.id}#${q.n}`);
       if (page.dir) { card.classList.add(page.dir > 0 ? 'mp-slide-r' : 'mp-slide-l'); page.dir = 0; }
     } catch (e) { if (me === ticket) card.innerHTML = `<div class="mp-load">This page didn't open. ${esc(e.message || '')}</div>`; }
   }
+
+  /* ---------- A whole topic as separate question cards ---------- */
+  const level = (st) => (st.match(/★/g) || []).length, F = { l: 0, s: 'all', b: '', mix: 0 };
+  const topicQs = (t) => t[4].flatMap((b) => { const s = saved.get(b[1]); return s ? s.qs.map((q) => ({ s, q, name: b[0], key: `${b[1]}#${q.n}` })) : []; });
+  function feedList(t) {
+    let l = topicQs(t).filter((x) => (!F.l || level(x.q.stars) === F.l) && (!F.b || x.s.id === F.b) && (F.s === 'all' || (F.s === 'new' ? !marks[x.key] : marks[x.key] === F.s)));
+    if (F.mix) { const h = (k) => { let n = F.mix; for (const c of k) n = Math.imul(n ^ c.charCodeAt(0), 16777619); n ^= n >>> 15; n = Math.imul(n, 2246822507); return (n ^ n >>> 13) >>> 0; }; l = l.map((x) => [h(x.key), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); }
+    return l;
+  }
+  const feedCard = (x, i) => { const m = marks[x.key]; return `<article class="mp-item ${m || ''}" data-i="${i}"><header><h3>Question ${x.q.n}</h3><span class="mp-stars" aria-label="Difficulty ${esc(x.q.stars)}">${esc(x.q.stars)}</span><small>${esc(x.name)}</small></header><div class="mp-body" data-a="big" title="Tap to enlarge"></div><footer><button class="btn ghost" data-a="ans">Show answer</button><span></span>${[['right', 'Right'], ['wrong', 'Wrong'], ['again', 'Revisit']].map(([k, n]) => `<button class="btn ghost ${m === k ? 'mp-on' : ''}" data-a="fmark" data-v="${k}" aria-pressed="${m === k}">${n}</button>`).join('')}</footer></article>`; };
+  let feed = [], seer;
+  function drawFeed(t) {
+    const el = $('#mp-feed', box); if (!el) return; feed = feedList(t); const all = topicQs(t).length; $('#mp-fcount', box).textContent = feed.length === all ? plural(all, 'question') : `${feed.length} of ${plural(all, 'question')}`;
+    el.innerHTML = feed.map(feedCard).join('') || '<p class="mp-dim">No questions match those filters.</p>'; seer?.disconnect();
+    seer = new IntersectionObserver((es) => es.forEach(async (e) => {
+      const a = e.target, bd = $('.mp-body', a);
+      if (!e.isIntersecting) { if (a.dataset.on === '2') { bd.style.minHeight = bd.offsetHeight + 'px'; bd.replaceChildren(); a.dataset.on = ''; $('[data-a=ans]', a).textContent = 'Show answer'; } return; }
+      if (a.dataset.on) return; a.dataset.on = '1'; const x = feed[a.dataset.i];
+      try { const { top, rest } = await sheets(x.s, x.q, bd.clientWidth); if (!a.isConnected) return; bd.replaceChildren(...top, restBox(rest)); bd.style.minHeight = ''; $('[data-a=ans]', a).disabled = !rest.length; a.dataset.on = '2'; } catch { bd.textContent = "This question didn't open."; a.dataset.on = '3'; }
+    }), { root: box, rootMargin: '900px 0px' }); $$('.mp-item', el).forEach((a) => seer.observe(a));
+  }
+  // Fills a topic from his site when the site lets Margin read the files.
+  async function fillTopic(t) { if (direct === false || busy) return; for (const b of t[4]) { if (page?.t !== t[0]) return; if (saved.has(b[1]) || tests[b[1]]) continue; tests[b[1]] = 1; try { const x = await fetchBook(b[1]); direct = true; if (x.qs.length) { await keep(x); if (page?.t === t[0]) render(false); } } catch (e) { if (e instanceof TypeError) { direct = false; return; } } } }
+
   function pen(c, key) {
     const card = c.parentElement, lines = inks[key] ||= [], g = c.getContext('2d'); let line = null;
     const paint = () => { g.clearRect(0, 0, c.width, c.height); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 2.4 * (c.width / card.clientWidth); g.strokeStyle = card.classList.contains('dark') && D.documentElement.dataset.theme !== 'light' ? '#ff9a86' : '#1f4fa8'; for (const l of lines) { g.beginPath(); l.forEach(([x, y], i) => i ? g.lineTo(x * c.width, y * c.width) : g.moveTo(x * c.width, y * c.width)); g.stroke(); } };
@@ -179,7 +219,7 @@
     if (h.dataset.s !== html) { h.innerHTML = html; h.dataset.s = html; }
   }
   function menu() {
-    const items = ['library', ...($('#root .exam-tab') ? ['exam'] : []), 'madas', 'physics'], main = $('.mp-main', nav), key = items.join();
+    const items = ['library', ...($('#root .exam-tab') ? ['exam', 'tmua'] : []), 'madas', 'physics'], main = $('.mp-main', nav), key = items.join();
     if (main.dataset.k !== key) { main.dataset.k = key; main.innerHTML = '<i></i>' + items.map((v) => `<button data-n="${v}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[v]}</svg><span>${NAMES[v]}</span></button>`).join(''); }
     let tree = '';
     if (view === 'madas') tree = COURSES.filter((c) => c[0] === (page?.b && ALL.get(page.b) ? ALL.get(page.b).t[2] : page?.t ? topicOf(page.t)[2] : course)).map(([c, n]) => c === 'p' ? `<h3>${n}</h3>` + PAPERS.map((p) => `<button data-set="${p[0]}"><span>${p[1]} ${p[2]}</span><small>26</small></button>`).join('') : `<h3>${n}</h3>` + T.filter((t) => t[2] === c).map((t) => `<button data-topic="${t[0]}" ${(page?.t || ALL.get(page?.b)?.t[0]) === t[0] ? 'aria-current="true"' : ''}><span>${t[1]}</span><small>${t[4].length}</small></button>`).join('')).join('');
@@ -197,10 +237,10 @@
     if (!box) return; const sec = view !== 'library'; D.body.classList.toggle('mp-on-section', sec); box.hidden = !sec; menu(); sky?.shape(view);
     if (!sec) { box.innerHTML = ''; const h = $('#root .home'); if (h) hero(h); return; }
     const y = box.scrollTop; box.innerHTML = `<div class="mp-page ${anim ? 'in' : ''}">${view === 'physics' ? physics() : page?.b ? bookPage() : page?.t ? topicPage(topicOf(page.t)) : madas()}</div>`; box.scrollTop = anim ? 0 : y;
-    if (view === 'madas' && page?.b) openBook();
+    if (view === 'madas' && page?.b) openBook(); else if (view === 'madas' && page?.t) { const t = topicOf(page.t); drawFeed(t); fillTopic(t); } else seer?.disconnect();
   }
   function show(v, p = null, push = true) {
-    view = v; page = p; phys.on = false; running = false; if (p?.b) secs = 0;
+    view = v; page = p; phys.on = false; running = false; if (p?.b) secs = 0; if (p?.t && p.t !== F.t) Object.assign(F, { t: p.t, l: 0, s: 'all', b: '', mix: 0 });
     const h = v === 'library' ? '' : '#' + v + (p?.t ? '-' + p.t : v === 'physics' ? '-' + phys.t : '');
     if (push && location.hash !== h) history.pushState({ mp: 1 }, '', location.pathname + location.search + h); render();
   }
@@ -230,6 +270,10 @@
     wipe: () => { inks[`${page.b}#${numbers(page.b)[page.i]}`].length = 0; $('.mp-ink', box).repaint(); },
     'paper-tone': (v, b) => { page.white = !page.white; $('.mp-card', box).classList.toggle('dark', !page.white); b.textContent = page.white ? 'Dark page' : 'White page'; $('.mp-ink', box)?.repaint(); },
     pick: () => picker.click(), folder: () => folder.click(), saveall: saveAll,
+    ans: (v, b) => { const o = $('.mp-rest', b.closest('.mp-item'))?.classList.toggle('open'); b.textContent = o ? 'Hide answer' : 'Show answer'; },
+    big: (v, b) => b.classList.toggle('big'),
+    fmark: (v, b) => { const a = b.closest('.mp-item'), k = feed[a.dataset.i].key; marks[k] === v ? delete marks[k] : marks[k] = v; save('mp-marks', marks); a.className = 'mp-item ' + (marks[k] || ''); $$('[data-a=fmark]', a).forEach((x) => { const on = marks[k] === x.dataset.v; x.classList.toggle('mp-on', on); x.setAttribute('aria-pressed', on); }); },
+    mix: (v, b) => { F.mix = F.mix ? 0 : 1 + Math.floor(Math.random() * 1e6); b.textContent = F.mix ? 'Booklet order' : 'Shuffle'; drawFeed(topicOf(page.t)); },
     ptopic: (v) => { phys = { t: v, v: null, on: false }; save('mp-phys', v); show('physics'); },
     video: (v) => { phys.v = v; phys.on = true; if (!/^PL/.test(v)) { recent.video = v; save('mp-recent', recent); } render(false); if (innerWidth <= 1080) $('.mp-screen', box).scrollIntoView({ block: 'center', behavior: 'smooth' }); },
     play: () => { phys.on = true; phys.v ||= flat(phys.t)[0][0]; recent.video = phys.v; save('mp-recent', recent); render(false); },
@@ -237,8 +281,10 @@
     unvideo: () => { mine[phys.t] = mine[phys.t].filter((x) => (x.v || x.p) !== phys.v); save('mp-videos', mine); phys.v = null; phys.on = false; render(false); },
   };
 
+  // Opens Margin's own exam section, on the A level papers or on TMUA.
+  function exam(which) { show('library'); $('#root .exam-tab')?.click(); let n = 0; const t = setInterval(() => { const b = $$('#root .qual-switch button').find((x) => /tmua/i.test(x.textContent) === (which === 'tmua')); if (b || n++ > 60) clearInterval(t); if (b && b.getAttribute('aria-checked') !== 'true') b.click(); }, 50); }
   function watch() {
-    const home = $('#root .home'), atHome = !!home && !$('#root .reader'); if (home && !$('#mp-hero', home) && T.length) hero(home);
+    const home = $('#root .home'), atHome = !!home && !$('#root .reader, #root .exam'); if (home && !$('#mp-hero', home) && T.length) hero(home);
     if (nav.hidden === atHome) { nav.hidden = !atHome; sky?.run(atHome); if (!atHome && view !== 'library') show('library', null, false); }
     if (atHome && view === 'library') menu();
   }
@@ -256,10 +302,11 @@
     await Promise.all([script('data.js'), script('sky.js')]); ({ topics: T, papers: PAPERS, physics: PHYS } = window.MARGIN_DATA); for (const t of T) for (const b of t[4]) ALL.set(b[1], { t, b });
     if (!PHYS.some((x) => x[0] === phys.t)) phys.t = 'mech';
     nav = D.createElement('nav'); nav.id = 'mp-nav'; nav.hidden = true; nav.setAttribute('aria-label', 'Sections'); nav.innerHTML = '<strong>Margin</strong><div class="mp-main"></div><div class="mp-tree"></div>';
-    nav.onclick = (e) => { const b = e.target.closest('button'), d = b?.dataset; if (!b) return; if (d.n === 'exam') { show('library'); $('#root .exam-tab').click(); } else if (d.n) show(d.n); else if (d.set) $('#mp-set-' + d.set, box)?.scrollIntoView({ behavior: 'smooth' }); else if (d.topic) show('madas', { t: d.topic }); else if (d.les) { const [t, v] = d.les.split('|'); phys = { t, v, on: false }; save('mp-phys', t); show('physics'); } else if (d.open) $$('#root .tome').find((x) => x.getAttribute('aria-label') === d.open)?.click(); };
+    nav.onclick = (e) => { const b = e.target.closest('button'), d = b?.dataset; if (!b) return; if (d.n === 'exam' || d.n === 'tmua') exam(d.n); else if (d.n) show(d.n); else if (d.set) $('#mp-set-' + d.set, box)?.scrollIntoView({ behavior: 'smooth' }); else if (d.topic) show('madas', { t: d.topic }); else if (d.les) { const [t, v] = d.les.split('|'); phys = { t, v, on: false }; save('mp-phys', t); show('physics'); } else if (d.open) $$('#root .tome').find((x) => x.getAttribute('aria-label') === d.open)?.click(); };
     box = D.createElement('div'); box.id = 'mp-view'; box.hidden = true;
     box.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b) act[b.dataset.a](b.dataset.v, b); });
     box.addEventListener('input', (e) => { if (e.target.id === 'mp-find') { find = e.target.value; $('#mp-list', box).innerHTML = topicsHtml(); } });
+    box.addEventListener('change', (e) => { const k = e.target.id.match(/^mp-f-(\w)$/)?.[1]; if (k) { F[k] = k === 'l' ? +e.target.value : e.target.value; drawFeed(topicOf(page.t)); } });
     box.addEventListener('submit', (e) => { e.preventDefault(); const u = $('#mp-url', box).value.trim(), v = u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([\w-]{11})/)?.[1], p = u.match(/[?&]list=([\w-]{12,})/)?.[1], err = $('#mp-err', box);
       if (!/youtu\.?be/.test(u) || !(v || p)) { err.textContent = "That isn't a YouTube video or playlist link."; return; } if (flat(phys.t).some((x) => x[0] === (v || p))) { err.textContent = 'That one is already in the list.'; return; }
       (mine[phys.t] ||= []).push({ ...(v ? { v } : { p }), t: $('#mp-name', box).value.trim() || (v ? 'My video' : 'My playlist') }); save('mp-videos', mine); phys.v = v || p; phys.on = false; render(false); });
