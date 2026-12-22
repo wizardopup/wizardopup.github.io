@@ -95,7 +95,7 @@
   function topicPage(t) {
     const qs = topicQs(t), lv = [...new Set(qs.map((x) => level(x.q.stars)))].filter(Boolean).sort(), have = t[4].filter((b) => saved.get(b[1])?.qs.length), opt = (v, n, c) => `<option value="${esc(v)}" ${String(c) === String(v) ? 'selected' : ''}>${esc(n)}</option>`;
     const list = `<div class="mp-rows">${t[4].map((b) => row(b, t)).join('')}</div>`;
-    return `<button class="mp-back" data-a="home">← All topics</button><header class="mp-head"><div><h1>${t[1]}</h1><p>${qs.length ? `<span id="mp-fcount"></span>` : `${plural(t[4].length, 'booklet')}`}</p></div>${qs.length ? `<div class="mp-tools"><select class="mp-input" id="mp-f-l" aria-label="Difficulty">${opt(0, 'Any difficulty', F.l)}${lv.map((n) => opt(n, '★'.repeat(n), F.l)).join('')}</select><select class="mp-input" id="mp-f-s" aria-label="Status">${[['all', 'All questions'], ['new', 'Not done'], ['wrong', 'Got wrong'], ['again', 'To revisit'], ['right', 'Got right']].map(([v, n]) => opt(v, n, F.s)).join('')}</select><select class="mp-input" id="mp-f-b" aria-label="Booklet">${opt('', 'Every booklet', F.b)}${have.map((b) => opt(b[1], b[0], F.b)).join('')}</select><button class="mp-chip" data-a="mix">${F.mix ? 'Booklet order' : 'Shuffle'}</button></div>` : ''}</header>
+    return `<button class="mp-back" data-a="home">← All topics</button><header class="mp-head"><div><h1>${t[1]}</h1><p>${qs.length ? `<span id="mp-fcount"></span>` : `${plural(t[4].length, 'booklet')}`}</p></div><div class="mp-tools"><button class="btn ghost mp-clock" data-a="clock" aria-label="Start or pause the timer">${clock()}</button>${qs.length ? `<select class="mp-input" id="mp-f-l" aria-label="Difficulty">${opt(0, 'Any difficulty', F.l)}${lv.map((n) => opt(n, '★'.repeat(n), F.l)).join('')}</select><select class="mp-input" id="mp-f-s" aria-label="Status">${[['all', 'All questions'], ['new', 'Not done'], ['wrong', 'Got wrong'], ['again', 'To revisit'], ['right', 'Got right']].map(([v, n]) => opt(v, n, F.s)).join('')}</select><select class="mp-input" id="mp-f-b" aria-label="Booklet">${opt('', 'Every booklet', F.b)}${have.map((b) => opt(b[1], b[0], F.b)).join('')}</select><button class="mp-chip" data-a="mix">${F.mix ? 'Booklet order' : 'Shuffle'}</button>` : ''}</div></header>
       ${qs.length ? `<div class="mp-feed" id="mp-feed"></div><details class="mp-help"><summary>Booklets in this topic${have.length < t[4].length ? `, ${t[4].length - have.length} not split yet` : ''}</summary>${list}</details>` : list}`;
   }
 
@@ -232,7 +232,7 @@
 
   /* ---------- Showing things ---------- */
   const clock = () => `${running ? 'Pause' : 'Start'} ${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
-  setInterval(() => { if (running && page?.b && !D.hidden) { secs++; const c = $('.mp-clock', box); if (c) c.textContent = clock(); } }, 1000);
+  setInterval(() => { if (running && page && !D.hidden) { secs++; const c = $('.mp-clock', box); if (c) c.textContent = clock(); } }, 1000);
   function render(anim = true) {
     if (!box) return; const sec = view !== 'library'; D.body.classList.toggle('mp-on-section', sec); box.hidden = !sec; menu(); sky?.shape(view);
     if (!sec) { box.innerHTML = ''; const h = $('#root .home'); if (h) hero(h); return; }
@@ -240,7 +240,7 @@
     if (view === 'madas' && page?.b) openBook(); else if (view === 'madas' && page?.t) { const t = topicOf(page.t); drawFeed(t); fillTopic(t); } else seer?.disconnect();
   }
   function show(v, p = null, push = true) {
-    view = v; page = p; phys.on = false; running = false; if (p?.b) secs = 0; if (p?.t && p.t !== F.t) Object.assign(F, { t: p.t, l: 0, s: 'all', b: '', mix: 0 });
+    view = v; page = p; phys.on = false; running = false; if (p) secs = 0; if (p?.t && p.t !== F.t) Object.assign(F, { t: p.t, l: 0, s: 'all', b: '', mix: 0 });
     const h = v === 'library' ? '' : '#' + v + (p?.t ? '-' + p.t : v === 'physics' ? '-' + phys.t : '');
     if (push && location.hash !== h) history.pushState({ mp: 1 }, '', location.pathname + location.search + h); render();
   }
